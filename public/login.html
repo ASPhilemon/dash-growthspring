@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102748">
+    <title>GrowthSpring | Sign in</title>
+    <link rel="stylesheet" href="/member.css">
+    <script defer src="/login.js"></script>
+    <link rel="stylesheet" href="/login.css">
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <path d="M5 30h26M8 24v-4m8 4v-8m8 8V12M5 13l9-6 6 2 9-6m-7 0h7v7" stroke-width="2.6" />
+        </svg>
+        GrowthSpring
+      </div>
+      <form id="login" method="post" action="/api/session">
+        <h1>Sign in</h1>
+        <div id="credentials">
+          <label>Email address<input id="email" name="email" type="email" autocomplete="username"
+              required></label>
+          <label>Password<input id="password" name="password" type="password" autocomplete="current-password"
+              required></label>
+        </div>
+        <p id="warning" role="alert" hidden></p>
+        <button id="submit" type="submit">Sign in</button>
+      </form>
+    </main>
+  </body>
+</html>

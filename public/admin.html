@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#d6ac51">
+    <title>GrowthSpring | Administration</title>
+    <link rel="stylesheet" href="/admin.css">
+    <script defer src="/workbook.js"></script>
+    <script defer src="/admin.js"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <button id="menu" type="button" aria-label="Open navigation" aria-expanded="false"
+          aria-controls="pages">Menu</button>
+        <nav id="pages" aria-label="Administration">
+          <a href="#home">Home</a><a href="#deposits">Deposits</a><a href="#loans">Loans</a>
+          <a href="#fund">Club Fund</a><a href="#reports">Reports</a><a href="#profits">Profits</a>
+        </nav>
+        <a class="back" href="/">Member Dashboard</a>
+      </div>
+    </header>
+    <main>
+      <div class="panel empty" role="status">Loading records…</div>
+    </main>
+    <dialog id="modal" aria-labelledby="heading">
+      <div class="between dialogHead">
+        <h2 id="heading"></h2>
+        <button type="button" class="icon" aria-label="Close" data-action="close" id="close"></button>
+      </div>
+      <form id="editor" class="stack"></form>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

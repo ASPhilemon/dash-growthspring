@@ -1,0 +1,98 @@
+body {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 20px;
+  background: #f2f5f9
+}
+
+main {
+  width: 100%;
+  max-width: 432px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 14px 50px #10274818
+}
+
+.brand {
+  padding: 29px 28px;
+  background: #102748;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -.7px;
+  border-bottom: 5px solid var(--gold)
+}
+
+.brand svg {
+  width: 39px;
+  height: 39px;
+  color: #f1cd78
+}
+
+form {
+  padding: 26px 28px 24px
+}
+
+h1 {
+  font-size: 23px;
+  letter-spacing: -.5px;
+  margin: 0 0 22px
+}
+
+label {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  margin: 16px 0
+}
+
+input {
+  display: block;
+  width: 100%;
+  background: #fafbfd;
+  border: 1px solid #bdcada;
+  border-radius: 10px;
+  margin-top: 6px;
+  padding: 11px 12px;
+  font-size: 17px;
+  font-weight: 400
+}
+
+button {
+  width: 100%;
+  background: var(--navy);
+  color: white;
+  margin-top: 24px;
+  min-height: 48px
+}
+
+button:hover {
+  background: #204574
+}
+
+button:disabled {
+  color: white;
+  opacity: .65
+}
+
+#warning {
+  font-size: 15px;
+  color: #942121;
+  margin: 16px 0
+}
+
+@media(max-width:385px) {
+  form, .brand {
+    padding: 21px
+  }
+
+  body {
+    padding: 12px
+  }
+}

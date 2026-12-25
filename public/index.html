@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#d6ac51">
+    <title>GrowthSpring Club | Member Dashboard</title>
+    <link rel="stylesheet" href="/member.css">
+    <script defer src="/member.js"></script>
+  </head>
+  <body>
+    <section id="status" role="status">
+      <h2>GrowthSpring</h2>
+      <p id="message">Loading your account…</p>
+      <button id="retry" hidden>Try again</button>
+      <noscript>Enable JavaScript to view your account.</noscript>
+    </section>
+    <div id="account" hidden>
+      <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden"
+        aria-hidden="true">
+        <defs>
+          <symbol id="wallet" viewBox="0 0 24 24">
+            <path
+              d="M20 8V6a2 2 0 0 0-2-2H5a3 3 0 0 0 0 6h15a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V7M22 13h-5a2.5 2.5 0 0 0 0 5h5" />
+          </symbol>
+          <symbol id="coins" viewBox="0 0 24 24">
+            <ellipse cx="9" cy="5" rx="7" ry="3" />
+            <path d="M2 5v5c0 1.6 3 3 7 3M2 10v5c0 1.6 3 3 6 3M16 5v2" />
+            <circle cx="16.5" cy="16" r="5.5" />
+          </symbol>
+          <symbol id="homeIcon" viewBox="0 0 24 24">
+            <path
+              d="M3 10.5a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6a2 2 0 0 1 .7 1.5V20a1.5 1.5 0 0 1-1.5 1.5H15V15a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6.5H4.5A1.5 1.5 0 0 1 3 20Z" />
+          </symbol>
+          <symbol id="calc" viewBox="0 0 24 24">
+            <rect x="4" y="2" width="16" height="20" rx="2.5" />
+            <path d="M8 6h8M8 10h.1m3.9 0h.1m3.9 0h.1M8 14h.1m3.9 0h.1m3.9 0v4M8 18h.1m3.9 0h.1" />
+          </symbol>
+          <symbol id="trend" viewBox="0 0 24 24">
+            <path d="m2 18 7-7 4 4 9-10m-7 0h7v7" />
+          </symbol>
+          <symbol id="exit" viewBox="0 0 24 24">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 4 5 5-5 5M9 12h12" />
+          </symbol>
+          <symbol id="chevron" viewBox="0 0 24 24">
+            <path d="m6 9 6 6 6-6" stroke-width="2.3" />
+          </symbol>
+          <symbol id="percent" viewBox="0 0 24 24">
+            <circle cx="6.5" cy="6.5" r="3" />
+            <circle cx="17.5" cy="17.5" r="3" />
+            <path d="M4 20 20 4" />
+          </symbol>
+          <symbol id="credit" viewBox="0 0 24 24">
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="M2 10h20M6 15h4" />
+          </symbol>
+        </defs>
+      </svg>
+      <header>
+        <div class="bar">
+          <button id="logout" aria-label="Log out" title="Log out"><svg aria-hidden="true">
+              <use href="#exit" />
+            </svg></button>
+          <strong>GrowthSpring</strong>
+          <button id="permanent" aria-pressed="true">Permanent</button>
+          <button disabled>Temporary</button>
+          <a hidden id="admin" href="/admin">Admin</a>
+        </div>
+      </header>
+      <main class="shell">
+        <section id="home" class="page">
+          <div class="hero">
+            <div class="hero-icon"><svg aria-hidden="true">
+                <use href="#wallet" />
+              </svg></div>
+            <div>
+              <div class="hero-caption">Your worth</div>
+              <div class="hero-value" id="worth"></div>
+            </div>
+          </div>
+          <div class="summary">
+            <div class="panel pool">
+              <h3>Access to total borrowing pool</h3><svg class="donut" viewBox="0 0 116 116" role="img"
+                id="chart">
+                <circle cx="58" cy="58" r="45" stroke="#e2e8f0" stroke-width="14" />
+                <circle cx="58" cy="58" r="45" stroke="#d6ac51" stroke-width="14" pathLength="100" id="slice"
+                  transform="rotate(-90 58 58)" />
+                <text x="58" y="67" text-anchor="middle" font-size="26" font-weight="700" fill="#102748"
+                  id="share"></text>
+              </svg><small>of total pool accessible</small>
+              <div class="pool-value" id="pool"></div>
+            </div>
+            <div class="panel rate">
+              <div class="rate-top"><span class="rate-icon"><svg aria-hidden="true">
+                    <use href="#percent" />
+                  </svg></span> Current rate</div>
+              <div class="rate-num" id="rate"></div>
+              <div class="rate-unit">per month</div>
+              <p>Available to borrow<b id="available"></b></p>
+            </div>
+          </div>
+          <div class="panel planner">
+            <div class="switch"><button aria-pressed="true"><svg aria-hidden="true">
+                  <use href="#trend" />
+                </svg>Rate recovery planner</button><button aria-pressed="false"><svg aria-hidden="true">
+                  <use href="#calc" />
+                </svg>Loan planner</button></div>
+            <div id="recovery">
+
+              <div class="control">
+                <div class="control-top"><label for="deposit">Additional deposit</label><span class="value">UGX
+                    <input id="depositText" inputmode="numeric" autocomplete="off"
+                      aria-label="Additional deposit in UGX"></span></div>
+                <input class="range" type="range" id="deposit" step="1">
+                <div class="ticks" aria-hidden="true"></div>
+              </div>
+              <div class="results" aria-live="polite">
+                <div>Projected rate after deposit<b id="projected"></b></div>
+                <div><span id="targetLabel"></span><b id="target"></b></div>
+              </div>
+            </div>
+            <p class="empty" id="loanEmpty" hidden>No borrowing limit is currently available.</p>
+            <div id="loan" hidden>
+
+              <div class="control">
+                <div class="control-top"><label for="amount">Loan amount</label><span class="value">UGX <input
+                      id="amountText" inputmode="numeric" autocomplete="off"
+                      aria-label="Loan amount in UGX"></span></div>
+                <input class="range" type="range" id="amount" step="1">
+                <div class="ticks" aria-hidden="true"></div>
+              </div>
+
+              <div class="control">
+                <div class="control-top"><label for="duration">Loan duration</label><span class="value">months
+                    <input id="durationText" inputmode="numeric" autocomplete="off"
+                      aria-label="Loan duration in months"></span></div>
+                <input class="range" type="range" id="duration" step="1">
+                <div class="ticks" aria-hidden="true"></div>
+              </div>
+              <div class="results" aria-live="polite">
+                <div>Monthly interest rate<b id="monthly"></b></div>
+                <div>Total interest<b id="interest"></b></div>
+                <div>Total to pay<b id="total"></b></div>
+              </div>
+            </div>
+            <p id="quoteError" role="alert" hidden></p>
+          </div>
+        </section>
+        <section id="records" class="page" hidden></section>
+      </main>
+      <footer>
+        <nav aria-label="Member dashboard">
+          <button><svg aria-hidden="true">
+              <use href="#homeIcon" />
+            </svg>Home</button>
+          <button><svg aria-hidden="true">
+              <use href="#coins" />
+            </svg>Deposits</button>
+          <button><svg aria-hidden="true">
+              <use href="#credit" />
+            </svg>Your Loans</button>
+          <button><svg aria-hidden="true">
+              <use href="#trend" />
+            </svg>Earnings</button>
+        </nav>
+      </footer>
+    </div>
+  </body>
+</html>
