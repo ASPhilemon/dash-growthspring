@@ -8,7 +8,7 @@ export class HttpError extends Error {
 }
 
 const adminRoutes = {
-  GET: /^\/(?:loans\/(?:reports\/(?:portfolio|payments|interest|projections|performance|uncleared-interest)|standard\/quote\/[a-f\d]{24})|profits\/distributions\/\d{4}-\d{2}-\d{2})$/i,
+  GET: /^\/(?:loans\/(?:reports\/(?:portfolio|payments|interest|monthly-interest|projections|performance|uncleared-interest)|standard\/quote\/[a-f\d]{24})|profits\/distributions\/\d{4}-\d{2}-\d{2})$/i,
   POST: /^\/(?:deposits|fund-transactions|loans\/(?:initiate|(?:approve|cancel|payment)\/[a-f\d]{24})|profits\/(?:preview|apply))$/i,
   PUT: /^\/deposits\/(?:[a-f\d]{24}|[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12})$/i,
   PATCH: /^\/loans\/[a-f\d]{24}\/payments\/[a-f\d]{24}$/i

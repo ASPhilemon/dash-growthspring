@@ -78,7 +78,6 @@ function toast(text) {
   timer = setTimeout(() => $('#toast').hidden = true, 3500);
 }
 
-// All balances come from the API. Calendar dates use East Africa Time.
 const today = dateStr(new Date(Date.now() + 10800000)),
   firstOfYear = today.slice(0, 4) + '-01-01';
 const eat = value => {
@@ -339,6 +338,7 @@ function render() {
   exportRows = [];
   main.innerHTML = [home, records, records, clubFund, reports, profits][page]();
   if (page === 4) loadReport();
+  if (page === 5 && profitStep === 0) loadIncomeInterest();
 }
 async function reload() {
   if (loaded) {
@@ -688,7 +688,6 @@ function loanCard(l) {
   return section('loan' + esc(l.id), head, body, false, 'loan');
 }
 
-// Mutations send IDs and entered values only. Refresh the snapshot after a successful write.
 const amountField = (value = '', label = 'Amount (UGX)') => field('amount', label, value, 'number',
   'min="1" max="999999999999" step="1"');
 const dateField = (date = today, min = '2020-01-02', label = 'Date') => field('date', label, date, 'date',
@@ -946,8 +945,8 @@ Amount left <b>${ugx(l.balance)}</b></div>
     });
 }
 
-// Loan service reports. Historical balances require the matching reporting route.
-const reportNames = ['Portfolio', 'Interest', 'Payments', 'Member performance', 'Projections'];
+const reportNames = ['Portfolio', 'Interest by loan', 'Payments', 'Member performance', 'Projections', 'Monthly interest'];
+const reportOrder = [0, 5, 1, 2, 3, 4];
 const paths = ['portfolio', 'interest', 'payments', 'performance', 'projections'];
 const report = {
   tab: 0,
@@ -959,8 +958,8 @@ const report = {
   dueTo: ''
 };
 
-function tabs(items, active, action) {
-  return `<div class="tabs">${items.map((s,i)=>btn(s,action+':'+i,'',i===active?'on':'')).join('')}</div>`;
+function tabs(items, active, action, order = items.map((_, i) => i)) {
+  return `<div class="tabs">${order.map(i=>btn(items[i],action+':'+i,'',i===active?'on':'')).join('')}</div>`;
 }
 
 function changeReport(i) {
@@ -973,13 +972,13 @@ function reports() {
     tab
   } = report;
   let controls = selectFilter('member', 'Member', all(memberOptions(), 'All members'), report);
-  controls += tab === 1 || tab === 2 ? picker('from', 'From', report.from) + picker('to', 'To', report.to) :
+  controls += [1, 2, 5].includes(tab) ? picker('from', 'From', report.from) + picker('to', 'To', report.to) :
     picker('asOf', 'As of', report.asOf);
   if (tab === 4) controls += picker('dueFrom', 'Due from', report.dueFrom, '') + picker('dueTo', 'Due to', report
     .dueTo, '');
   return title('Reports') +
-    `<select class="reportPicker" id="reportPicker" aria-label="Report">${opts(reportNames.map((s,i)=>[i,s]),tab)}</select>` +
-    tabs(reportNames, tab, 'report') +
+    `<select class="reportPicker" id="reportPicker" aria-label="Report">${opts(reportOrder.map(i=>[i,reportNames[i]]),tab)}</select>` +
+    tabs(reportNames, tab, 'report', reportOrder) +
     `<div class="panel pad flex wrap reportFilters">${controls}</div><div id="reportBody"></div>`;
 }
 
@@ -1004,7 +1003,57 @@ function currentMembers(rows) {
   }
   return Array.from(groups.values());
 }
+async function monthlyInterest({from, to, member}) {
+  if (!from || !to || from > to || to > today) throw Error('Choose a start and end date through today.');
+  const query = new URLSearchParams({periodStart: from, periodEnd: to});
+  if (member) query.set('userId', member);
+  const data = await api('/loans/reports/monthly-interest?' + query);
+  const {months, totals} = data;
+  if (!Array.isArray(data.carried) || !Array.isArray(data.issues) || !Array.isArray(data.review) ||
+      !Array.isArray(months) || !totals || data.issues.length !== data.review.length)
+    throw Error('Monthly interest is unavailable. Refresh and try again.');
+  if (months[0]?.from !== from || months[months.length - 1]?.to !== to ||
+      months.some((m, i) => m.legacy + m.flat !== m.total || (i && plusDays(months[i-1].to, 1) !== m.from)) ||
+      ['legacy', 'flat', 'total'].some(k => !Number.isSafeInteger(totals[k]) || total(months, k) !== totals[k])) {
+    throw Error('Incomplete loan charges. Refresh before using these figures.');
+  }
+  return data;
+}
+
+function reviewNotice(data) {
+  if (!data.review.length) return '';
+  const rows = data.issues.map(s => [esc(person(s.memberId) || '—'), esc(s.id), esc(s.reason)]);
+  return `<details class="block"><summary>Excluded loans · ${rows.length} ${icon('down')}</summary>
+    ${table(['Member', 'Loan reference', 'Reason'], rows)}</details>`;
+}
+
+function earlierLoans(data) {
+  if (!data.carried.length) return '';
+  const rows = data.carried.map(c => [esc(person(c.memberId) || '—'), '#' + esc(c.id.slice(-7)),
+    shortDate(c.date), c.system === 'flat' ? 'Flat-rate' : 'Legacy', fmt(c.total)]);
+  return `<details class="block"><summary class="wrap">Loans carried forward · ${rows.length}
+    <span class="right">${ugx(total(data.carried, 'total'))}</span>${icon('down')}</summary>
+    ${table(['Member', 'Loan', 'Issued', 'Type', 'Interest in period'], rows, [4])}</details>`;
+}
+
+function showMonthly(data, r) {
+  const columns = ['Month', 'Legacy', 'Flat-rate', 'Total'];
+  const rows = data.months.map(m => [monthText(m.month), m.legacy, m.flat, m.total]);
+  const foot = [data.review.length ? 'Subtotal' : 'Total', data.totals.legacy, data.totals.flat, data.totals.total];
+  exportName = 'Monthly interest ' + r.from + ' to ' + r.to + (r.member ? ' · ' + person(r.member) : '');
+  exportRows = [columns, ...rows, foot];
+  if (data.review.length) exportRows.push(...data.issues.map(s =>
+    ['Excluded loan', person(s.memberId) || '', s.id, s.reason]));
+  const display = row => row.map((v, i) => i ? fmt(v) : esc(v));
+  const use = !r.member && !data.review.length ? btn('Use in Profits', 'useInterest', 'trend', 'primary') : '';
+  return `<div class="panel charges"><div class="pad between wrap"><div><h2>Interest charged · UGX</h2>
+    <small>${shortDate(r.from)} – ${shortDate(r.to)}</small></div>${use}</div>
+    ${data.review.length ? '<div class="pad">'+reviewNotice(data)+'</div>' : ''}
+    ${table(columns, rows.map(display), [1, 2, 3], display(foot))}</div>${earlierLoans(data)}`;
+}
+
 async function reportData(r) {
+  if (r.tab === 5) return monthlyInterest(r);
   const {
     tab,
     member,
@@ -1025,7 +1074,6 @@ async function reportData(r) {
     if (dueTo) args.set('periodEnd', dueTo);
   }
   const subset = loans.filter(l => !member || l.memberId === member);
-  // Today's balances use the same point allocation as Loans. Past reports use the API cutoff.
   if ((tab === 0 || tab === 3) && (!asOf || asOf === today)) return {
     members: currentMembers(subset)
   };
@@ -1065,6 +1113,10 @@ async function loadReport() {
     const data = await reportData(r);
     if (revision !== version) return;
     const tab = r.tab;
+    if (tab === 5) {
+      body.innerHTML = showMonthly(data, r);
+      return;
+    }
     let columns, rows, numeric, details = '',
       metrics;
     const label = row => [person(row.borrowerId) || row.borrower?.name || row.borrower?.fullName || loans.find(
@@ -1093,7 +1145,7 @@ async function loadReport() {
       ]);
       numeric = [1, 2, 3, 4, 5];
       metrics = [1, 2, 3, 5];
-      details = 'Legacy uncleared interest as of ' + shortDate(r.to || today) + '. Only the end date applies.';
+      details = 'As of ' + shortDate(r.to || today);
     } else if (tab === 1) {
       columns = ['Member · Loan', 'Charged', 'Earned', 'Collected', 'Distributable', 'Unpaid interest',
         'Projected'
@@ -1103,7 +1155,7 @@ async function loadReport() {
       ]);
       numeric = [1, 2, 3, 4, 5, 6];
       metrics = [1, 2, 3, 4];
-      details = 'Flat-rate Standard loans. Excluded loans · ' + (data.excluded?.length || 0);
+      details = 'Flat-rate loans' + (data.excluded?.length ? ' · ' + data.excluded.length + ' excluded' : '');
     } else if (tab === 2) {
       columns = ['Date', 'Member · Loan', 'Cash location', 'Principal paid', 'Interest paid', 'Received'];
       rows = data.map(p => [dateOf(p.date), label(p), account(p.location), optional(p.principalPaid), optional(p
@@ -1111,7 +1163,7 @@ async function loadReport() {
       numeric = [3, 4, 5];
       metrics = [3, 4, 5];
       if (rows.some(r => r[3] == null || r[4] == null)) details =
-        'Some payments have no recorded split. Incomplete totals are shown as a dash.';
+        'Some payments have no recorded split.';
     } else {
       columns = ['Maturity', 'Member · Loan', 'Status', 'Principal left', 'Interest left', 'Expected payment',
         'Future earnings'
@@ -1121,7 +1173,6 @@ async function loadReport() {
       ]);
       numeric = [3, 4, 5, 6];
       metrics = numeric;
-      details = 'Standard loans by contractual maturity.';
     }
     const foot = columns.map((c, i) => i === 0 ? 'Total' : numeric.includes(i) ? rows.some(row => row[i] ==
       null) ? '—' : total(rows, row => row[i]) : '');
@@ -1144,15 +1195,12 @@ async function loadReport() {
   }
 }
 
-// Income is entered by the admin. The profits service calculates and verifies allocations.
 const profit = {
   from: firstOfYear,
   to: plusDays(today, -1),
   tax: 20,
-  sources: [{
-    name: 'Loan interest',
-    amount: ''
-  }]
+  sources: [],
+  interest: null
 };
 let profitStep = 0,
   preview = null,
@@ -1160,6 +1208,44 @@ let profitStep = 0,
   historyDate = firstOfYear,
   order = 'Units',
   investment = '';
+
+function useInterest() {
+  if (report.member) return;
+  profit.from = report.from;
+  profit.to = report.to;
+  preview = null;
+  profitStep = 0;
+  scrolls[5] = 0;
+  location.hash = 'profits';
+}
+
+let interestRequest = 0;
+async function loadIncomeInterest() {
+  const target = $('#loanIncome');
+  const request = ++interestRequest;
+  version++;
+  preview = null;
+  profit.interest = null;
+  target.textContent = 'Loading loan interest…';
+  $('#payout').innerHTML = incomeSummary();
+  try {
+    const data = await monthlyInterest(profit);
+    if (request !== interestRequest || !target.isConnected) return;
+    if (data.review.length) {
+      target.innerHTML = reviewNotice(data);
+      return;
+    }
+    const {legacy, flat, total} = data.totals;
+    profit.interest = {legacy, flat};
+    target.innerHTML = `<div class="between"><span>Legacy</span><b>${ugx(legacy)}</b></div>
+      <div class="between"><span>Flat-rate</span><b>${ugx(flat)}</b></div>
+      <div class="between"><b>Interest charged</b><b>${ugx(total)}</b></div>`;
+    $('#payout').innerHTML = incomeSummary();
+  } catch (e) {
+    if (target.isConnected && request === interestRequest)
+      target.innerHTML = esc(e.message) + btn('Retry', 'refreshIncome', 'reset', 'bare');
+  }
+}
 
 function switchProfit(i) {
   if (+i === 1 && !preview) {
@@ -1176,7 +1262,8 @@ function switchProfit(i) {
 }
 
 function incomeSummary() {
-  const gross = total(profit.sources, s => Math.round(+s.amount * 100)) / 100;
+  if (!profit.interest) return '<h2>Distribution summary</h2><div class="between"><span>Total income</span><b>—</b></div>';
+  const gross = profit.interest.legacy + profit.interest.flat + total(profit.sources, s => Math.round(+s.amount * 100)) / 100;
   const tax = Math.round(gross * Number(profit.tax) / 100);
   return `<h2>Distribution summary</h2><div class="between"><span>Total income</span><b>${fmt(gross)}</b></div>
  <div class="between"><span>Club tax (${fmt(profit.tax)}%)</span><b>${fmt(tax)}</b></div><hr>
@@ -1187,6 +1274,7 @@ function incomeSummary() {
 function updateSummary() {
   version++;
   const data = new FormData($('#income'));
+  const periodChanged = profit.from !== data.get('from') || profit.to !== data.get('to');
   profit.from = data.get('from');
   profit.to = data.get('to');
   profit.tax = data.get('tax');
@@ -1194,6 +1282,7 @@ function updateSummary() {
     s.name = data.get('name' + i);
     s.amount = data.get('amount' + i)
   });
+  if (periodChanged) return loadIncomeInterest();
   $('#payout').innerHTML = incomeSummary();
 }
 
@@ -1210,10 +1299,12 @@ function editSources(i) {
 function incomePage() {
   return `<form class="profitGrid" id="income"><div class="panel"><div class="pad stack"><h2>Reporting period</h2>
  <div class="fields">${field('from','Start date',profit.from,'date','max="'+today+'"')}${field('to','End date',profit.to,'date','max="'+today+'"')}</div></div>
- <div class="pad stack"><h2>Income sources</h2>
+ <div class="pad stack"><div class="between wrap"><h2>Loan interest</h2>${btn('Refresh','refreshIncome','reset','bare')}</div>
+ <div class="note" id="loanIncome" aria-live="polite"></div></div>
+ <div class="pad stack"><h2>Other income</h2>
  ${profit.sources.map((s,i)=>`<div class="income">${field('name'+i,'Source',s.name,'text','maxlength="80"')}
  ${field('amount'+i,'Amount (UGX)',s.amount,'number','step="0.01" min="0" max="999999999999"')}
- ${profit.sources.length>1?ibtn('Remove source','source:'+i,'x'):''}</div>`).join('')}
+ ${ibtn('Remove source','source:'+i,'x')}</div>`).join('')}
  <div class="between wrap">${btn('Add source','source:-1','plus','bare')}${field('tax','Club tax (%)',profit.tax,'number','min="0" max="100" step="0.000001" style="width:120px"')}</div></div></div>
  <div class="panel pad payout stack" id="payout">${incomeSummary()}</div></form>`;
 }
@@ -1244,17 +1335,19 @@ function allocationData(data, input) {
     units: data.totalUnits,
     id: data.previewId,
     canApply: data.canApply === true,
+    distributionEnabled: data.distributionEnabled,
     openStart: data.openStart
   };
 }
 async function makePreview() {
   const form = $('#income');
-  if (!form || !form.reportValidity() || form.querySelector('[type=submit]').disabled) return;
+  if (!form || !profit.interest || !form.reportValidity() || form.querySelector('[type=submit]').disabled) return;
   const revision = ++version;
   const input = {
     startDate: profit.from,
     endDate: profit.to,
     taxRate: +(+profit.tax / 100).toFixed(8),
+    loanInterest: profit.interest,
     incomeSources: profit.sources.map(s => ({
       name: s.name.trim(),
       amount: +s.amount
@@ -1264,9 +1357,16 @@ async function makePreview() {
     form.querySelector('[type=submit]').disabled = true;
     $('#profitError').textContent = 'Calculating member earnings…';
     if (input.startDate > input.endDate) throw Error('Check the date range.');
-    if (!total(input.incomeSources, 'amount')) throw Error('Enter the income received.');
+    if (!input.loanInterest.flat && !input.loanInterest.legacy && !total(input.incomeSources, 'amount'))
+      throw Error('There is no income to allocate for this period.');
     const result = await api('/profits/preview', 'POST', input);
     if (revision !== version) return;
+    if (result.loanInterest?.legacy !== input.loanInterest.legacy ||
+        result.loanInterest?.flat !== input.loanInterest.flat ||
+        result.incomeSources?.[0]?.amount !== input.loanInterest.legacy ||
+        result.incomeSources?.[1]?.amount !== input.loanInterest.flat ||
+        result.incomeSources.length !== input.incomeSources.length + 2)
+      throw Error('The preview does not match the loan report. Refresh income and try again.');
     preview = allocationData(result, input);
     investment = '';
     switchProfit(1);
@@ -1334,7 +1434,9 @@ function allocationPage(run, locked) {
     `<label>Reinvestment account<select id="investment">${opts(all(locationOptions(),'Select cash location'),investment)}</select></label>` :
     '';
   const action = locked ? '' : run.canApply ? btn('Review distribution', 'review', '', 'primary') :
-    `<p class="notice">Check the open period starting ${shortDate(run.openStart)}, completed days and member units.</p>`;
+    `<p class="notice">${run.distributionEnabled === false ? 'Distribution disabled' :
+      run.from !== run.openStart ? 'Open period starts ' + shortDate(run.openStart) :
+      run.to >= today ? 'Select a completed period.' : 'Review member units.'}</p>`;
   return `<div class="panel"><div class="pad between wrap"><h2>${shortDate(run.from)} – ${shortDate(run.to)}</h2>${locked?badge('Distributed','mint'):btn('Edit income','profit:0','edit','bare')}</div>
  ${stats([['Total income',run.gross,'cash'],['Club tax',run.tax,'coins','amber'],['Withdrawals due',withdraw,'out'],['Reinvestments',reinvest,'in','mint']])}
  <div class="pad between wrap"><h2>Total allocation · ${ugx(run.net)}${!locked&&unassigned?'<small>'+unassigned+' choices remaining</small>':''}</h2>${location}${action}</div></div>
@@ -1372,10 +1474,8 @@ Reinvestments · ${ugx(reinvest)} ${investing?'· '+esc(account(investment)):''}
     profitStep = 2;
     profit.from = plusDays(p.to, 1);
     profit.to = today;
-    profit.sources = [{
-      name: 'Loan interest',
-      amount: ''
-    }];
+    profit.sources = [];
+    profit.interest = null;
     return 'Distribution submitted. Open the saved period to review it.';
   });
 }
@@ -1409,7 +1509,6 @@ main.addEventListener('submit', e => {
   if (e.target.id === 'income') makePreview();
   if (e.target.id === 'history') openHistory(e.target);
 });
-// Export the rows visible under the current filters.
 function exportDialog() {
   dialog('Export ' + exportName,
     `<div class="fields">${btn('Excel (.xlsx)','excel','export')}${btn('Print / PDF','print','reports')}</div>`);
@@ -1452,6 +1551,8 @@ const actions = {
   approve,
   cancel: cancelLoan,
   report: changeReport,
+  useInterest,
+  refreshIncome: loadIncomeInterest,
   profit: switchProfit,
   source: editSources,
   all: value => choose(-1, value),

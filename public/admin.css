@@ -1466,3 +1466,16 @@ input[type=date]::-webkit-calendar-picker-indicator {
     flex-wrap: wrap
   }
 }
+
+@media screen and (max-width: 620px) {
+  .charges th, .charges td {
+    padding: 11px 6px;
+    font-size: 14px
+  }
+  .charges td:first-child {
+    white-space: normal
+  }
+  .charges tfoot td {
+    font-size: 15px
+  }
+}
